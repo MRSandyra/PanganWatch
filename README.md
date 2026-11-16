@@ -335,3 +335,12 @@ Databricks-specific source layout is described in
 - Price warnings `HP-010`, `HP-011`, `HP-012`, and `HP-014` are non-blocking
   and remain visible in the dashboard.
 - Price/weather visuals are descriptive; they do not show causation.
+
+## Recommendation
+
+For the data owner and food-price policy team, prioritize onboarding and
+validating reporting feeds for the four provinces that are not consistently
+represented before using PanganWatch to support nationwide allocation or
+intervention decisions. Until coverage reaches all 38 provinces, downstream
+price-comparison dashboards should visibly flag incomplete provinces and
+exclude them from nationally comparable provincial rankings.
