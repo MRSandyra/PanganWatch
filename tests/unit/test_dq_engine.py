@@ -218,15 +218,37 @@ class TestRangeCheck:
 class TestMaxPctChangeCheck:
     """Test max_pct_change rule type."""
 
-    def test_no_previous_value(self, temp_rules_file):
+    def test_no_previous_value(self, temp_rules_file, monkeypatch):
         """No previous value in DB means no failure."""
         engine = DQEngine(rules_path=temp_rules_file)
         rule = engine.get_rules_for_dataset("silver.harga_pangan")[2]  # TEST-003
         records = [{"harga": 1000, "kode_provinsi_bps": "31"}]
-        # This would try to query DB, which may fail - that's OK for unit test
-        # Just verify the function doesn't crash
+
+        class EmptyCursor:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return None
+
+            def execute(self, *args):
+                return None
+
+            def fetchone(self):
+                return None
+
+        class EmptyConnection:
+            def cursor(self):
+                return EmptyCursor()
+
+            def close(self):
+                return None
+
+        monkeypatch.setattr(engine, "_get_connection", EmptyConnection)
         rows_checked, rows_failed, failed = engine._check_max_pct_change(rule, records)
         assert rows_checked == 1
+        assert rows_failed == 0
+        assert failed == []
 
 
 class TestCheckRecords:
@@ -239,14 +261,18 @@ class TestCheckRecords:
         assert clean == []
         assert quarantined == []
 
-    def test_all_valid_records(self, temp_rules_file, sample_records):
+    def test_all_valid_records(self, temp_rules_file, sample_records, monkeypatch):
         """All valid records should pass."""
         engine = DQEngine(rules_path=temp_rules_file)
+        # This is a unit test of rule dispatch, not database integration.
+        monkeypatch.setattr(engine, "_check_in_reference", lambda rule, rows: (len(rows), 0, []))
+        monkeypatch.setattr(engine, "_check_max_pct_change", lambda rule, rows: (len(rows), 0, []))
+        monkeypatch.setattr(engine, "_write_dq_result", lambda result: None)
         clean, quarantined = engine.check_records(
             "silver.harga_pangan", sample_records, "test-run-2"
         )
-        # Only non-DB queries should pass clean
-        assert len(clean) >= 0  # May have some failures if in_reference can't query
+        assert clean == sample_records
+        assert quarantined == []
 
 
 class TestRuleModel:

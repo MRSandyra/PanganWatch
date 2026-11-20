@@ -1,4 +1,8 @@
 .env
+.env.*
+!.env.example
+.databrickscfg
+databricks/.databrickscfg
 .venv/
 __pycache__/
 *.pyc
@@ -16,6 +20,7 @@ logs/
 data/tmp/
 data/raw/
 data/migration/snapshots/
+artifacts/reproducibility/
 .pytest_cache/
 .coverage
 htmlcov/

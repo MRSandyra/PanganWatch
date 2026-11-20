@@ -7,7 +7,7 @@ on:
     branches: [main, master]
 
 jobs:
-  lint-and-test:
+  python-and-contracts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -29,5 +29,57 @@ jobs:
       - name: Check formatting with ruff
         run: uv run ruff format --check .
 
-      - name: Run tests (offline, no network)
-        run: uv run pytest -q tests/unit
+      - name: Validate data contracts and quality gates (offline)
+        run: uv run python scripts/validate_quality_contracts.py
+
+      - name: Audit tracked secrets
+        run: uv run python scripts/audit_secrets.py
+
+      - name: Run Python and Databricks offline tests
+        run: uv run pytest -q tests/unit databricks/tests
+
+  dbt-schema-and-seed-quality:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: panganwatch
+        options: >-
+          --health-cmd "pg_isready -U postgres -d panganwatch"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+        ports:
+          - 5432:5432
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: panganwatch
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Resolve dbt packages and parse every model
+        run: |
+          uv run dbt deps --project-dir dbt/panganwatch --profiles-dir dbt/panganwatch
+          uv run dbt parse --project-dir dbt/panganwatch --profiles-dir dbt/panganwatch
+
+      - name: Validate reference-data schema and quality tests
+        run: |
+          uv run dbt seed --full-refresh --project-dir dbt/panganwatch --profiles-dir dbt/panganwatch
+          uv run dbt test --select resource_type:seed --project-dir dbt/panganwatch --profiles-dir dbt/panganwatch

@@ -295,13 +295,14 @@ class TestProducerBuilder:
         assert threshold == 50.0
 
     def test_producer_help_output(self, monkeypatch, capsys):
-        """Test producer CLI --help exits 0 (main is async, reads sys.argv)."""
-        import asyncio
+        """Test producer CLI parsing without starting a Windows event loop."""
         import sys
 
         monkeypatch.setattr(sys, "argv", ["panganwatch.stream.producer", "--help"])
+        coroutine = producer.main()
         with pytest.raises(SystemExit) as exc_info:
-            asyncio.run(producer.main())
+            coroutine.send(None)
+        coroutine.close()
         assert exc_info.value.code == 0
         out = capsys.readouterr().out
         assert "Kafka weather producer" in out

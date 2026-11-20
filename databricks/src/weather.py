@@ -36,5 +36,7 @@ def transform_open_meteo_daily(frame):
 def publish_open_meteo_weather(spark, config: MigrationConfig, run_id: str) -> dict[str, object]:
     """Publish daily weather from frozen Bronze envelopes through the shared Silver MERGE."""
     bronze = config.qualified("bronze", "open_meteo_raw")
-    silver = write_silver(spark, config, "cuaca_harian", transform_open_meteo_daily(spark.table(bronze)), run_id)
+    silver = write_silver(
+        spark, config, "cuaca_harian", transform_open_meteo_daily(spark.table(bronze)), run_id
+    )
     return {"bronze_table": bronze, "silver_table": silver}

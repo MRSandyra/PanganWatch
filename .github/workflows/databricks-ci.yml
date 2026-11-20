@@ -20,6 +20,8 @@ jobs:
       - run: uv run ruff format --check databricks scripts/export_frozen_snapshot.py scripts/generate_snapshot_manifest.py scripts/prepare_databricks_upload.py scripts/compare_local_cloud.py
       - run: uv run pytest -q databricks/tests
       - name: Reject credential-like migration config
-        run: "! rg -n --glob '!docs/**' --glob '!**/*.lock' '(dapi[a-zA-Z0-9]{20,}|DATABRICKS_TOKEN\s*=)' databricks scripts"
+        run: >-
+          ! rg -n --glob '!docs/**' --glob '!**/*.lock'
+          '(dapi[a-zA-Z0-9]{20,}|DATABRICKS_TOKEN\s*=)' databricks scripts
       - name: Cloud integration status
         run: echo "Cloud integration tests are intentionally manual and require owner OAuth in Databricks Free Edition."

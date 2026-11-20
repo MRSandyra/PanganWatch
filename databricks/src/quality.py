@@ -70,7 +70,9 @@ def cuaca_harian_rules(path: Path | None = None) -> list[dict]:
     return [rule for rule in value["rules"] if rule["dataset"] == "silver.cuaca_harian"]
 
 
-def _rule_result(rule: dict, run_id: str, rows_checked: int, rows_failed: int | None, status: str, note: str):
+def _rule_result(
+    rule: dict, run_id: str, rows_checked: int, rows_failed: int | None, status: str, note: str
+):
     return {
         "run_id": run_id,
         "rule_id": rule["rule_id"],
@@ -117,12 +119,16 @@ def _write_quality_results(spark, config: MigrationConfig, results: list[dict]) 
             StructField("note", StringType(), True),
         ]
     )
-    frame = spark.createDataFrame(results, schema=schema).withColumn("checked_at", sf.current_timestamp())
+    frame = spark.createDataFrame(results, schema=schema).withColumn(
+        "checked_at", sf.current_timestamp()
+    )
     frame.write.format("delta").mode("append").saveAsTable(target)
     return target
 
 
-def _write_quarantine(spark, config: MigrationConfig, run_id: str, failure_frames: list[tuple[dict, object]]) -> str:
+def _write_quarantine(
+    spark, config: MigrationConfig, run_id: str, failure_frames: list[tuple[dict, object]]
+) -> str:
     """Persist failing error rows without deleting them from the published Silver table."""
     from pyspark.sql import functions as sf  # type: ignore[import-not-found]
     from pyspark.sql.types import (  # type: ignore[import-not-found]
@@ -150,12 +156,21 @@ def _write_quarantine(spark, config: MigrationConfig, run_id: str, failure_frame
     for rule, failed in failure_frames:
         key_columns = rule.get("params", {}).get(
             "key_columns",
-            ["tanggal", "kode_provinsi_bps", "kode_kabkota_bps", "komoditas_id", "jenis_pasar", "source"],
+            [
+                "tanggal",
+                "kode_provinsi_bps",
+                "kode_kabkota_bps",
+                "komoditas_id",
+                "jenis_pasar",
+                "source",
+            ],
         )
         row = failed.select(
             sf.lit(run_id).alias("run_id"),
             sf.lit(rule["dataset"]).alias("dataset"),
-            sf.concat_ws("|", *[sf.coalesce(sf.col(key).cast("string"), sf.lit("")) for key in key_columns]).alias("natural_key"),
+            sf.concat_ws(
+                "|", *[sf.coalesce(sf.col(key).cast("string"), sf.lit("")) for key in key_columns]
+            ).alias("natural_key"),
             sf.to_json(sf.struct(*[sf.col(column) for column in failed.columns])).alias("record"),
             sf.lit(rule["rule_id"]).alias("rule_id"),
             sf.lit(rule["description"]).alias("reason"),
@@ -188,9 +203,9 @@ def run_harga_pangan_quality(spark, config: MigrationConfig, run_id: str) -> dic
                     & ~sf.col("kode_provinsi_bps").isin(
                         [
                             row["kode_bps"]
-                            for row in spark.table(
-                                config.qualified("reference", "ref_provinsi")
-                            ).select("kode_bps").collect()
+                            for row in spark.table(config.qualified("reference", "ref_provinsi"))
+                            .select("kode_bps")
+                            .collect()
                         ]
                     )
                 )
@@ -239,7 +254,10 @@ def run_harga_pangan_quality(spark, config: MigrationConfig, run_id: str) -> dic
                 frame.withColumn("_previous_value", sf.lag(rule["column"]).over(window))
                 .where(sf.col("_previous_value").isNotNull() & (sf.col("_previous_value") != 0))
                 .where(
-                    sf.abs((sf.col(rule["column"]) - sf.col("_previous_value")) / sf.col("_previous_value"))
+                    sf.abs(
+                        (sf.col(rule["column"]) - sf.col("_previous_value"))
+                        / sf.col("_previous_value")
+                    )
                     * 100
                     > sf.lit(params["max_pct"])
                 )
@@ -247,7 +265,9 @@ def run_harga_pangan_quality(spark, config: MigrationConfig, run_id: str) -> dic
             )
         elif kind == "freshness":
             latest = frame.select(sf.max(rule["column"]).alias("latest")).first()["latest"]
-            is_stale = latest is None or latest < __import__("datetime").date.today() - __import__("datetime").timedelta(days=rule["params"]["max_lag_days"])
+            is_stale = latest is None or latest < __import__("datetime").date.today() - __import__(
+                "datetime"
+            ).timedelta(days=rule["params"]["max_lag_days"])
             results.append(
                 _rule_result(
                     rule,
@@ -271,17 +291,43 @@ def run_harga_pangan_quality(spark, config: MigrationConfig, run_id: str) -> dic
             )
             checked = grouped.count()
             if checked == 0:
-                results.append(_rule_result(rule, run_id, 0, None, "NOT_APPLICABLE", "No rows match this coverage scope."))
+                results.append(
+                    _rule_result(
+                        rule,
+                        run_id,
+                        0,
+                        None,
+                        "NOT_APPLICABLE",
+                        "No rows match this coverage scope.",
+                    )
+                )
                 continue
-            failed = grouped.where(sf.col("_observed") / sf.lit(expected) < sf.lit(params["min_ratio"]))
+            failed = grouped.where(
+                sf.col("_observed") / sf.lit(expected) < sf.lit(params["min_ratio"])
+            )
             failed_count = failed.count()
             results.append(
-                _rule_result(rule, run_id, checked, failed_count, "FAILED" if failed_count else "PASSED", f"Expected distinct coverage: {expected}."))
+                _rule_result(
+                    rule,
+                    run_id,
+                    checked,
+                    failed_count,
+                    "FAILED" if failed_count else "PASSED",
+                    f"Expected distinct coverage: {expected}.",
+                )
+            )
             continue
         elif kind == "cross_source_diff":
             source_count = frame.select("source").distinct().count()
             results.append(
-                _rule_result(rule, run_id, source_count, None, "NOT_APPLICABLE", "Cross-source comparison requires at least two sources.")
+                _rule_result(
+                    rule,
+                    run_id,
+                    source_count,
+                    None,
+                    "NOT_APPLICABLE",
+                    "Cross-source comparison requires at least two sources.",
+                )
             )
             continue
         else:
@@ -289,7 +335,14 @@ def run_harga_pangan_quality(spark, config: MigrationConfig, run_id: str) -> dic
 
         failed_count = failed.count()
         results.append(
-            _rule_result(rule, run_id, rows_checked, failed_count, "FAILED" if failed_count else "PASSED", rule["description"])
+            _rule_result(
+                rule,
+                run_id,
+                rows_checked,
+                failed_count,
+                "FAILED" if failed_count else "PASSED",
+                rule["description"],
+            )
         )
         if rule["severity"] == "error" and failed_count:
             failure_frames.append((rule, failed))

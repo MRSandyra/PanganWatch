@@ -312,6 +312,10 @@ uv run pytest -q databricks/tests
 git diff --check
 ```
 
+The local Docker/Airflow path and the Databricks batch path have distinct
+verification evidence. See [local and Databricks execution verification](docs/execution_modes.md)
+for the one-command reproducibility bundle and the boundary between the two.
+
 For a full owner-facing rerun procedure, including exact notebook parameters,
 snapshot validation, Git-folder sync, and the dashboard workflow, use
 [`docs/migration/owner-actions.md`](docs/migration/owner-actions.md). The

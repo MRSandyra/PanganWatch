@@ -539,62 +539,88 @@ def generate_report():
     <title>PanganWatch - Food Price Analytics Report</title>
     <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
     <style>
-        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 20px; background: #f8f9fa; }
-        .container { max-width: 1200px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-        h1 { color: #1a3c5e; border-bottom: 3px solid #2e86ab; padding-bottom: 10px; }
-        h2 { color: #2e86ab; margin-top: 40px; }
-        .chart { margin: 30px 0; }
-        .findings { background: #e8f4fd; border-left: 4px solid #2e86ab; padding: 20px; margin: 30px 0; border-radius: 4px; }
-        .findings h2 { margin-top: 0; color: #1a3c5e; }
-        .findings ol { margin: 0; padding-left: 20px; }
-        .findings li { margin: 12px 0; line-height: 1.6; }
-        .disclaimer { background: #fff3cd; border: 1px solid #ffc107; border-radius: 4px; padding: 15px; margin: 20px 0; }
-        .disclaimer strong { color: #856404; }
-        .meta { color: #6c757d; font-size: 0.9em; margin-top: 40px; padding-top: 20px; border-top: 1px solid #dee2e6; }
+        :root { --ink: #17324d; --heading: #1c5d79; --muted: #4b5f6d; --canvas: #f4f7f8; --surface: #ffffff; --rule: #c7d4db; --notice: #e7f2f7; --caution: #fff5d8; }
+        * { box-sizing: border-box; }
+        body { color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; line-height: 1.6; margin: 0; padding: clamp(1rem, 3vw, 2rem); background: var(--canvas); }
+        .container { max-width: 72rem; margin: 0 auto; background: var(--surface); padding: 2rem; border: 1px solid var(--rule); }
+        header { border-bottom: 1px solid var(--rule); padding-bottom: 1.25rem; }
+        h1, h2 { line-height: 1.2; }
+        h1 { color: var(--ink); font-size: clamp(1.8rem, 4vw, 2.6rem); margin: 0; }
+        h2 { color: var(--heading); font-size: clamp(1.25rem, 2.5vw, 1.6rem); margin: 2.75rem 0 0.75rem; }
+        p { max-width: 75ch; }
+        .chart { margin: 2.5rem 0; padding-top: 0.25rem; }
+        .scope-note, .findings, .disclaimer { margin: 2.5rem 0; padding: 1.25rem; border-top: 1px solid var(--heading); }
+        .scope-note, .findings { background: var(--notice); }
+        .disclaimer { background: var(--caution); border-top-color: #7a5300; }
+        .scope-note h2, .findings h2, .disclaimer h2 { color: var(--ink); margin-top: 0; }
+        .findings ol, .disclaimer ul { margin: 0; padding-left: 1.25rem; }
+        .findings li, .disclaimer li { margin: 0.65rem 0; }
+        .meta { color: var(--muted); font-size: 0.9rem; margin-top: 3rem; padding-top: 1.25rem; border-top: 1px solid var(--rule); }
         .plotly-graph-div { width: 100% !important; }
+        :focus-visible { outline: 3px solid #7a5300; outline-offset: 3px; }
+        @media (max-width: 40rem) { body { padding: 0; } .container { border: 0; padding: 1.25rem; } }
     </style>
 </head>
 <body>
     <div class="container">
-        <h1>📊 PanganWatch - National Food Price Analytics Report</h1>
-        <p>This report is generated automatically from the PanganWatch data pipeline. Every figure and chart comes from a real database query, not manual input.</p>
+        <header>
+            <h1>PanganWatch food-price analytics report</h1>
+            <p>This report is generated from PanganWatch pipeline queries. It distinguishes observed results from limitations and does not treat correlation as causation.</p>
+        </header>
+        <main>
+""")
+
+        january_provinces = 0
+        if not fct_harga.empty:
+            january_provinces = int(
+                fct_harga.loc[
+                    fct_harga["bulan"].astype(str).str.startswith("2026-01"), "kode_provinsi_bps"
+                ].nunique()
+            )
+        html_parts.append(f"""
+        <aside class="scope-note" aria-labelledby="scope-limitations">
+            <h2 id="scope-limitations">Data scope and limitations</h2>
+            <p><strong>Coverage gap:</strong> price data covers <strong>{cov_n} of {cov_total} provinces</strong>; the national median is therefore not a full 38-province statistic. <strong>January 2026:</strong> the source contains price observations for only <strong>{january_provinces} provinces</strong>. These gaps are retained as warn-level quality findings and are not imputed.</p>
+        </aside>
 """)
 
         # Charts
-        for i, (title, chart_html) in enumerate(charts, 1):
+        for title, chart_html in charts:
             html_parts.append(f"""
-        <div class="chart">
-            <h2>{i}. {title}</h2>
+        <section class="chart" aria-label="{title}">
+            <h2>{title}</h2>
             {chart_html}
-        </div>""")
+        </section>""")
 
         # Findings
         html_parts.append("""
-        <div class="findings">
-            <h2>🔍 Key Findings (Generated from Data)</h2>
+        <section class="findings" aria-labelledby="key-findings">
+            <h2 id="key-findings">Findings generated from data</h2>
             <ol>""")
         for f in findings:
             html_parts.append(f"<li>{f}</li>")
         html_parts.append("""
             </ol>
-        </div>
+        </section>
 """)
 
         # Disclaimer
         html_parts.append(
             """
-        <div class="disclaimer">
-            <strong>⚠️ Important disclaimer:</strong>
-            <ul style="margin: 10px 0 0 0; padding-left: 20px;">
+        <aside class="disclaimer" aria-labelledby="interpretation-boundary">
+            <h2 id="interpretation-boundary">Interpretation boundary</h2>
+            <ul>
                 <li>All weather-price correlations are a <strong>statistical (Spearman) correlation</strong>, <strong>NOT causation</strong>.</li>
                 <li>Confounders: harvest season, holidays, import policy, the supply chain, regional variation.</li>
-                <li>Price data covers only {COVERAGE_TEXT} provinces; January 2026 in the source only covers a subset of provinces.</li>
+                <li>Price data covers only {COVERAGE_TEXT} provinces; January 2026 in the source covers only {JANUARY_PROVINCES} provinces.</li>
                 <li>No chili data exists in this data window (HDX WFP stopped carrying chili in May 2024): the rain-vs-price question can only be answered for shallots.</li>
                 <li>Price source: HDX WFP (monthly, a fallback source) - not a real-time daily market feed.</li>
                 <li>This analysis is for a portfolio/research purpose, not an official policy decision.</li>
             </ul>
-        </div>
-""".replace("{COVERAGE_TEXT}", f"{cov_n} of {cov_total}")
+        </aside>
+""".replace("{COVERAGE_TEXT}", f"{cov_n} of {cov_total}").replace(
+                "{JANUARY_PROVINCES}", str(january_provinces)
+            )
         )
 
         # Meta
@@ -605,6 +631,7 @@ def generate_report():
             <p>Generated: {datetime.now().strftime("%Y-%m-%d %H:%M:%S")}</p>
             <p>Pipeline: PanganWatch v1.0.0 | Data: HDX WFP (prices), Open-Meteo (weather); region codes follow BPS/Kemendagri</p>
         </div>
+        </main>
     </div>
 </body>
 </html>""")

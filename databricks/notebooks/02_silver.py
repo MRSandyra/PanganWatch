@@ -7,13 +7,19 @@ import sys
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
 
-notebook_path = dbutils.notebook.entry_point.getDbutils().notebook().getContext().notebookPath().get()
+notebook_path = (
+    dbutils.notebook.entry_point.getDbutils().notebook().getContext().notebookPath().get()
+)
 relative_project_dir = str(PurePosixPath(notebook_path).parent.parent)
 candidate_dirs = [relative_project_dir]
 if not relative_project_dir.startswith("/Workspace/"):
     candidate_dirs.append(f"/Workspace{relative_project_dir}")
 project_databricks_dir = next(
-    (directory for directory in candidate_dirs if (Path(directory) / "src" / "config.py").is_file()),
+    (
+        directory
+        for directory in candidate_dirs
+        if (Path(directory) / "src" / "config.py").is_file()
+    ),
     None,
 )
 if project_databricks_dir is None:

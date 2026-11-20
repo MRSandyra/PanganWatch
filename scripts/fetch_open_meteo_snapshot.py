@@ -52,7 +52,9 @@ def fetch_json(params: dict[str, str], *, pause_seconds: float, attempts: int) -
             with urlopen(request, timeout=120) as response:  # noqa: S310 - fixed HTTPS API endpoint
                 payload = json.loads(response.read().decode("utf-8"))
             if isinstance(payload, dict) and payload.get("error"):
-                raise RuntimeError(f"Open-Meteo returned an error: {payload.get('reason', payload)}")
+                raise RuntimeError(
+                    f"Open-Meteo returned an error: {payload.get('reason', payload)}"
+                )
             return payload if isinstance(payload, list) else [payload]
         except HTTPError as error:
             if error.code != 429 or attempt == attempts:

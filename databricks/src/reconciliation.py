@@ -97,7 +97,9 @@ def _comparison_frame(frame, dataset: str):
     return deduplicate(typed, KEYS[dataset]).select(*COMPARISON_COLUMNS[dataset])
 
 
-def _write_reconciliation_results(spark, config: MigrationConfig, run_id: str, results: list[dict]) -> str:
+def _write_reconciliation_results(
+    spark, config: MigrationConfig, run_id: str, results: list[dict]
+) -> str:
     from pyspark.sql import functions as sf  # type: ignore[import-not-found]
     from pyspark.sql.types import (  # type: ignore[import-not-found]
         LongType,
@@ -119,12 +121,16 @@ def _write_reconciliation_results(spark, config: MigrationConfig, run_id: str, r
             StructField("status", StringType(), False),
         ]
     )
-    frame = spark.createDataFrame(results, schema=schema).withColumn("checked_at", sf.current_timestamp())
+    frame = spark.createDataFrame(results, schema=schema).withColumn(
+        "checked_at", sf.current_timestamp()
+    )
     frame.write.format("delta").mode("append").saveAsTable(target)
     return target
 
 
-def run_source_replay_reconciliation(spark, config: MigrationConfig, run_id: str) -> dict[str, object]:
+def run_source_replay_reconciliation(
+    spark, config: MigrationConfig, run_id: str
+) -> dict[str, object]:
     """Reconcile both Silver tables against deterministic replays of their frozen Bronze inputs."""
     from .silver import split_hdx_wfp_prices
     from .weather import transform_open_meteo_daily

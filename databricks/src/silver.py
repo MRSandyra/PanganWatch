@@ -121,9 +121,8 @@ def split_hdx_wfp_prices(spark, config: MigrationConfig, frame):
             sf.col("komoditas_id").alias("_komoditas_id"),
         )
     )
-    enriched = (
-        frame.join(province_alias, frame.admin1 == province_alias._admin1, "left")
-        .join(commodity_alias, frame.commodity == commodity_alias._commodity, "left")
+    enriched = frame.join(province_alias, frame.admin1 == province_alias._admin1, "left").join(
+        commodity_alias, frame.commodity == commodity_alias._commodity, "left"
     )
     national = _hdx_wfp_is_national(sf)
     accepted = enriched.where(national | sf.col("_kode_provinsi_bps").isNotNull()).where(
@@ -143,7 +142,9 @@ def split_hdx_wfp_prices(spark, config: MigrationConfig, frame):
         sf.col("_ingested_at"),
         sf.col("_source_sha256"),
     )
-    unmapped = enriched.where(~(national | sf.col("_kode_provinsi_bps").isNotNull()) | sf.col("_komoditas_id").isNull()).withColumn(
+    unmapped = enriched.where(
+        ~(national | sf.col("_kode_provinsi_bps").isNotNull()) | sf.col("_komoditas_id").isNull()
+    ).withColumn(
         "_exclusion_reason",
         sf.when(
             sf.col("_komoditas_id").isNull(),
@@ -209,7 +210,9 @@ def publish_hdx_wfp_prices(
     mapped, unmapped = split_hdx_wfp_prices(spark, config, raw)
     silver_target = write_silver(spark, config, "harga_pangan", mapped, run_id)
     if rebuild_hdx_wfp:
-        snapshot_ids = [row["_snapshot_id"] for row in raw.select("_snapshot_id").distinct().collect()]
+        snapshot_ids = [
+            row["_snapshot_id"] for row in raw.select("_snapshot_id").distinct().collect()
+        ]
         unmapped_target = config.qualified("governance", "hdx_wfp_unmapped_geography")
         if spark.catalog.tableExists(unmapped_target) and snapshot_ids:
             quoted = ", ".join(repr(value) for value in snapshot_ids)

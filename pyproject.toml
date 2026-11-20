@@ -47,6 +47,10 @@ exclude = ["dbt/panganwatch/dbt_packages/", ".venv/"]
 select = ["E", "F", "W", "I", "N", "UP"]
 ignore = ["E501"]
 
+[tool.ruff.lint.per-file-ignores]
+# Command-line scripts add the repository source tree before importing project code.
+"scripts/*.py" = ["E402"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = ["test_*.py"]

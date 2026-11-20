@@ -1,4 +1,4 @@
-.PHONY: help setup up down ps logs lint test verify verify-phase versions report export contracts dq-docs docs clean
+.PHONY: help setup up down ps logs lint test test-all verify verify-phase versions report export contracts quality-contracts secret-audit reproducibility dq-docs docs clean
 
 help:
 	@echo "PanganWatch Makefile"
@@ -11,6 +11,10 @@ help:
 	@echo "  logs          - Show service logs"
 	@echo "  lint          - Run ruff linter"
 	@echo "  test          - Run pytest"
+	@echo "  test-all      - Run local and Databricks offline pytest suites"
+	@echo "  quality-contracts - Validate Kafka schemas, dbt metadata, and DQ rules offline"
+	@echo "  secret-audit  - Verify no credentials or non-example env files are tracked"
+	@echo "  reproducibility - Replay immutable Bronze exports and write an evidence bundle"
 	@echo "  verify        - Verify all phases"
 	@echo "  verify-phase  - Verify specific phase (make verify-phase P=0)"
 	@echo "  versions      - Generate VERSIONS.md"
@@ -49,6 +53,23 @@ format-check:
 
 test:
 	uv run pytest -v
+
+test-all:
+	uv run pytest -q tests/unit databricks/tests
+
+quality-contracts:
+	uv run python scripts/validate_quality_contracts.py
+
+secret-audit:
+	uv run python scripts/audit_secrets.py
+
+reproducibility:
+	@if [ -z "$(WFP_EXPORT)" ] || [ -z "$(WEATHER_EXPORT)" ] || [ -z "$(EVIDENCE_DIR)" ]; then \
+		echo "Error: specify WFP_EXPORT, WEATHER_EXPORT, and EVIDENCE_DIR"; \
+		echo "Example: make reproducibility WFP_EXPORT=/path/wfp.jsonl WEATHER_EXPORT=/path/weather.jsonl EVIDENCE_DIR=artifacts/evidence-20261120"; \
+		exit 1; \
+	fi
+	uv run python scripts/reproduce_evidence.py --wfp-export "$(WFP_EXPORT)" --weather-export "$(WEATHER_EXPORT)" --evidence-dir "$(EVIDENCE_DIR)"
 
 test-coverage:
 	uv run pytest --cov=src/panganwatch --cov-report=html --cov-report=term

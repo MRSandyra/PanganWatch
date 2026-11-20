@@ -86,6 +86,7 @@ Free Edition menggunakan serverless compute dan fair-use quota. Bila kuota habis
 
    ```python
    import os
+
    os.environ["PANGANWATCH_CATALOG"] = "<chosen_catalog>"
    ```
 
